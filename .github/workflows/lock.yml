@@ -1,0 +1,23 @@
+# Кладётся в репозиторий как .github/workflows/lock.yml
+# Запуск: GitHub -> Actions -> lock-requirements -> Run workflow.
+# Собирает requirements.txt с хешами в том же образе Python, что и Dockerfile, и коммитит его.
+name: lock-requirements
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build hashed requirements.txt (python:3.12.7-slim-bookworm, as in Dockerfile)
+        run: docker run --rm -v "$PWD":/app -w /app python:3.12.7-slim-bookworm bash scripts/lock.sh
+      - name: Commit requirements.txt
+        run: |
+          sudo chown -R "$USER" .
+          grep -q -- '--hash=sha256:' requirements.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add requirements.txt
+          git diff --cached --quiet || git commit -m "Update hashed requirements.txt"
+          git push
