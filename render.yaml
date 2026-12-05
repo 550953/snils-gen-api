@@ -1,0 +1,59 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec)
+# Free instance: 512 MB RAM, sleeps after 15 min inactivity.
+
+services:
+  - type: web
+    name: snils-generator
+    runtime: docker
+    plan: free
+    region: frankfurt          # or oregon / singapore — closest to you
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    # No PORT here on purpose: Render sets it (10000) and the Dockerfile CMD binds to it.
+    envVars:
+      - key: ENABLE_DOCS
+        value: "0"
+      # Render's proxy addresses are not fixed, so trusting only 127.0.0.1 would make
+      # every request look like it comes from the proxy (one shared IP for the
+      # lockout and the pre-auth limit). "*" is acceptable ONLY because the
+      # container is reachable solely through Render's proxy. Side effect: a
+      # client can send its own X-Forwarded-For and so choose the IP the per-IP
+      # limits see; the per-key limit and the key's entropy are unaffected.
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      # Per-IP limits are spoofable until this is set; see README "CLIENT_IP_FROM_RIGHT"
+      # (find n with GET /v1/status -> client_ip on the live service, then uncomment).
+      # - key: CLIENT_IP_FROM_RIGHT
+      #   value: "1"
+      - key: LOG_LEVEL
+        value: "INFO"
+      - key: FLUSH_INTERVAL_SEC
+        value: "300"
+      - key: STORE_CODES
+        value: "off"           # only "off" is implemented; audit/strict make the service refuse to start
+      - key: MAX_RUN_SEC
+        value: "900"
+      - key: MAX_QUEUED_JOBS
+        value: "20"
+      - key: REQUEST_BODY_MAX_BYTES
+        value: "262144"
+      - key: PRE_AUTH_RPS
+        value: "20"
+      - key: DB_CONNECT_TIMEOUT
+        value: "5"
+      - key: DB_POOL_MAX
+        value: "2"             # role limit is 5; during a deploy two instances run at once (2+2 < 5)
+      - key: API_KEY_CLIENT
+        sync: false            # set in Render Dashboard → Environment
+      - key: API_KEY_ADMIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false            # postgresql://snils_app.<ref>:<pass>@aws-0-...pooler.supabase.com:5432/postgres?sslmode=require
+      - key: SEED_SECRET
+        sync: false            # NEVER change after init_state
+      # Optional rotation keys
+      # - key: API_KEY_CLIENT_PREV
+      #   sync: false
+      # - key: API_KEY_ADMIN_PREV
+      #   sync: false
